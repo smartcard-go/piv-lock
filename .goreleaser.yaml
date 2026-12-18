@@ -1,0 +1,74 @@
+version: 2
+
+project_name: piv-lock
+
+before:
+  hooks:
+    - sh -c 'mkdir -p .completions && go run ./cmd/piv-lock completion bash > .completions/piv-lock.bash && go run ./cmd/piv-lock completion zsh > .completions/_piv-lock && go run ./cmd/piv-lock completion fish > .completions/piv-lock.fish'
+
+builds:
+  - id: piv-lock
+    main: ./cmd/piv-lock
+    binary: piv-lock
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}
+    env: [CGO_ENABLED=0]
+    goos: [linux, windows, darwin]
+    goarch: [arm64, amd64]
+
+archives:
+  - formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - contrib/piv-lock.service
+      - src: .completions/*
+        dst: completions
+        strip_parent: true
+    name_template: >-
+      {{ .ProjectName }}_{{ title .Os }}_{{- if eq .Arch "amd64" }}x86_64{{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+nfpms:
+  - &package
+    id: deb
+    ids: [piv-lock]
+    package_name: piv-lock
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    maintainer: Christopher Lillthors <2980023+christopherL91@users.noreply.github.com>
+    vendor: smartcard-go
+    homepage: https://github.com/smartcard-go/piv-lock
+    description: Automatically lock your desktop session when a PIV smartcard is removed.
+    license: MIT
+    section: utils
+    formats: [deb]
+    dependencies: [libpcsclite1]
+    recommends: [pcscd]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/piv-lock/LICENSE
+        type: license
+      - src: contrib/piv-lock.service
+        dst: /usr/lib/systemd/user/piv-lock.service
+      - src: .completions/piv-lock.bash
+        dst: /usr/share/bash-completion/completions/piv-lock
+      - src: .completions/_piv-lock
+        dst: /usr/share/zsh/vendor-completions/_piv-lock
+      - src: .completions/piv-lock.fish
+        dst: /usr/share/fish/vendor_completions.d/piv-lock.fish
+  - <<: *package
+    id: rpm
+    formats: [rpm]
+    dependencies: [pcsc-lite-libs]
+    recommends: [pcsc-lite]
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: smartcard-go
+    name: piv-lock

@@ -1,0 +1,11 @@
+[Unit]
+Description=Lock desktop session when PIV smartcard is removed
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/piv-lock
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
